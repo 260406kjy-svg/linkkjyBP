@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowPlan - 사업계획서 종합 에디터</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background-color: #fbfbfe;
+    }
+    /* 스크롤바 커스텀 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-20 selection:bg-violet-200 selection:text-violet-900">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 flex items-center gap-2 px-5 py-3.5 rounded-2xl shadow-xl border text-sm font-semibold transition-all duration-300 opacity-0 pointer-events-none bg-gray-900 border-gray-800 text-white">
+    <i data-lucide="sparkles" class="text-violet-400 animate-spin w-4 h-4"></i>
+    <span id="toast-text">복사되었습니다!</span>
+  </div>
+
+  <!-- Header / Nav -->
+  <header class="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-gray-100 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 bg-gradient-to-tr from-violet-600 to-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-violet-100">
+          <i data-lucide="file-text" class="w-5.5 h-5.5"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-gray-900 to-gray-700 tracking-tight flex items-center gap-1.5">
+            FlowPlan <span class="text-xs font-bold px-2 py-0.5 bg-violet-100 text-violet-700 rounded-full">종합 에디터</span>
+          </h1>
+          <p class="text-xs text-gray-500">서론·본론·결론 실시간 병합 및 글자수 분석기</p>
+        </div>
+      </div>
+      <div class="text-xs font-medium text-gray-400 bg-gray-100 px-3 py-1.5 rounded-full">
+        자동 저장 활성화 중
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+    
+    <!-- Left Column: Form & Inputs -->
+    <div class="lg:col-span-7 space-y-8">
+      
+      <!-- Dashboard Mini -->
+      <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 flex items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-gray-800 tracking-tight">📝 작성 진행 현황</h2>
+          <p id="progress-desc" class="text-sm text-gray-400 mt-0.5">총 8개 항목 중 0개 작성함</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="progress-percent" class="text-2xl font-extrabold text-violet-600">0%</span>
+          <div class="w-24 bg-gray-100 h-2.5 rounded-full overflow-hidden">
+            <div id="progress-bar" class="bg-gradient-to-r from-violet-500 to-indigo-500 h-full w-0 transition-all duration-500"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Input Sections Container -->
+      <div id="editor-sections" class="space-y-12">
+        <!-- JS로 동적 생성되는 세션이 렌더링될 구역입니다 -->
+      </div>
+    </div>
+
+    <!-- Right Column: Integrated View / Preview -->
+    <div class="lg:col-span-5">
+      <div class="sticky top-24 space-y-6">
+        
+        <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 space-y-6">
+          <div class="flex items-center justify-between border-b border-gray-100 pb-4">
+            <div class="flex items-center gap-2">
+              <div class="p-1.5 bg-violet-50 text-violet-600 rounded-lg">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+              </div>
+              <h3 class="font-extrabold text-gray-900 text-lg">종합본 실시간 이어보기</h3>
+            </div>
+
+            <!-- Character Metric for Whole Document -->
+            <div class="text-right">
+              <span class="text-[11px] font-bold text-violet-500 uppercase tracking-wider block">TOTAL CHARACTERS</span>
+              <span id="total-char-count" class="text-lg font-black text-gray-800">0자</span>
+            </div>
+          </div>
+
+          <!-- Integration Options -->
+          <div class="bg-gray-50 p-4 rounded-2xl space-y-3">
+            <span class="text-xs font-bold text-gray-500 block">병합 옵션 설정</span>
+            <div class="flex items-center justify-between gap-4">
+              <label class="flex items-center gap-2 cursor-pointer text-xs text-gray-600 select-none">
+                <input 
+                  type="checkbox" 
+                  id="opt-category" 
+                  checked 
+                  class="rounded border-gray-300 text-violet-600 focus:ring-violet-500 w-4 h-4"
+                />
+                <span>대분류 표시 ([서론], [본론], [결론])</span>
+              </label>
+            </div>
+            <div class="flex items-center justify-between gap-4">
+              <label class="flex items-center gap-2 cursor-pointer text-xs text-gray-600 select-none">
+                <input 
+                  type="checkbox" 
+                  id="opt-titles" 
+                  checked 
+                  class="rounded border-gray-300 text-violet-600 focus:ring-violet-500 w-4 h-4"
+                />
+                <span>세부 항목 소제목 포함</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Integrated Preview Box -->
+          <div class="relative">
+            <!-- Empty State -->
+            <div id="preview-empty" class="w-full h-[360px] bg-gray-50 border border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center p-6 text-center">
+              <i data-lucide="layers" class="text-gray-300 mb-2.5 w-9 h-9 animate-pulse"></i>
+              <p class="text-sm font-bold text-gray-400">작성된 내용이 없습니다</p>
+              <p class="text-xs text-gray-400 mt-1.5 max-w-[200px] leading-relaxed">
+                왼쪽 항목들에 텍스트를 입력하시면 이곳에 실시간으로 자동 완성되어 병합됩니다.
+              </p>
+            </div>
+
+            <!-- Content State -->
+            <div id="preview-content-area" class="space-y-2 hidden">
+              <div id="preview-text" class="w-full h-[360px] p-4 bg-gray-50 border border-gray-100 rounded-2xl overflow-y-auto text-sm text-gray-700 leading-relaxed font-sans whitespace-pre-wrap select-text"></div>
+              <div class="flex justify-between items-center text-[11px] text-gray-400 px-1">
+                <span>공백 제외 글자수: <strong id="total-char-nospace" class="text-gray-700">0자</strong></span>
+                <span>입력된 모든 단락이 실시간으로 병합됩니다.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Big Copy All Button -->
+          <button
+            id="btn-copy-all"
+            disabled
+            class="w-full py-3.5 rounded-2xl font-bold text-sm tracking-tight transition-all duration-300 flex items-center justify-center gap-2 shadow-sm bg-gray-100 text-gray-400 cursor-not-allowed"
+          >
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span id="btn-copy-text">종합 계획서 전체 복사하기</span>
+          </button>
+        </div>
+
+        <!-- Tips Banner -->
+        <div class="bg-violet-50/50 border border-violet-100/50 p-4 rounded-2xl flex items-start gap-2.5">
+          <i data-lucide="alert-circle" class="text-violet-500 mt-0.5 flex-shrink-0 w-4 h-4"></i>
+          <div class="text-xs text-violet-700 leading-relaxed">
+            <strong>Tip!</strong> 복사한 전체 텍스트는 노션(Notion), 피치덱 원고, 보고서 초안 등에 그대로 붙여넣어 완벽한 양식의 사업계획서 뼈대로 바로 사용하실 수 있습니다.
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="mt-12 text-center text-sm text-gray-400">
+    작성하신 내용은 브라우저에 자동 저장됩니다. 안전하게 보관하세요.
+  </footer>
+
+  <script>
+    // 8개 필수 데이터 명세 구성
+    const SECTIONS = [
+      { 
+        id: 'intro_1', 
+        category: '서론', 
+        title: '동기부여와 말걸기 (아이스브레이킹)', 
+        desc: '청중이 왜 이 자리에 앉아 있는지에 대한 동기부여 제공, "이번 제안을 기대해도 좋다"는 확신 부여 및 주의 집중',
+        placeholder: '예: "혹시 최근 3개월 내에 배달 앱을 쓰면서 불만을 느낀 적 있으신가요? 오늘 저희가 보여드릴 솔루션은 그 불만을 완벽하게 기회로 바꿀 전략입니다."'
+      },
+      { 
+        id: 'body_1', 
+        category: '본론', 
+        title: '기획자/팀 소개', 
+        desc: '본인이 누구인지, 어떤 전문성과 자세로 프로젝트에 임하는지 어필 (일을 맡는 "사람"의 중요성 강조)',
+        placeholder: '예: 저희 팀은 지난 3년간 핀테크 UX 리서치를 전담해 온 전문가 3인으로 구성되어 있으며...'
+      },
+      { 
+        id: 'body_2', 
+        category: '본론', 
+        title: '시장 상황 및 케이스 스터디', 
+        desc: '시장 규모, 트렌드, 업계 생태계 특징, 경쟁사 분석 및 기획 타당성을 높일 국내외 성공/실패 사례',
+        placeholder: '예: 현재 국내 펫케어 시장은 매년 20% 성장하여 4조원 규모에 달합니다. A사의 실패 사례를 보면...'
+      },
+      { 
+        id: 'body_3', 
+        category: '본론', 
+        title: '핵심 아이디어 (육하원칙)', 
+        desc: '기획의 상세 내용을 5W1H(누가, 언제, 어디서, 무엇을, 어떻게, 왜)에 따라 가장 깔끔하게 정리',
+        placeholder: '예: [누가] 2030 1인가구가 [언제] 퇴근 후 심야 시간에 [어디서] 앱 내 커뮤니티에서...'
+      },
+      { 
+        id: 'body_4', 
+        category: '본론', 
+        title: '정성·정량적 목표', 
+        desc: '기획의 목적 명확화. 3~5년 내 예상 매출, 사용자 확보, 사회적 기여도 등을 최대한 수치화하여 표현',
+        placeholder: '예: 런칭 1년 내 MAU 10만 명 달성, 3년 차 예상 매출 50억 원, 유기견 입양률 15% 기여...'
+      },
+      { 
+        id: 'body_5', 
+        category: '본론', 
+        title: '향후 계획 (Action Plan)', 
+        desc: '일이 진행될 경우의 구체적 절차, 실무자별 담당 파트 등 즉시 업무를 시작할 준비가 되었음을 기술',
+        placeholder: '예: 1개월 차: 프로토타입 개발 (김개발 담당), 2개월 차: CBT 진행 및 피드백 수집 (이유엑스 담당)...'
+      },
+      { 
+        id: 'conc_1', 
+        category: '결론', 
+        title: '어펜딕스 (Appendix)', 
+        desc: '시간 관계상 본문에서 다루지 못한 본론의 팩트를 뒷받침할 구체적인 백데이터 및 통계 자료',
+        placeholder: '예: 첨부1. 설문조사 응답자 1,000명 raw 데이터 요약표, 첨부2. 기술 구현 아키텍처 다이어그램...'
+      },
+      { 
+        id: 'conc_2', 
+        category: '결론', 
+        title: '자기 어필 및 강력한 마무리', 
+        desc: '"놓치면 후회할 것"이라는 자신감, 신뢰 강조 및 강력한 인상을 남기는 마무리',
+        placeholder: '예: 시장은 이미 움직이고 있습니다. 지금 이 기회를 선점하지 않으면 내년에는 후발주자가 될 것입니다. 저희와 함께하시죠.'
+      }
+    ];
+
+    // 어플리케이션 상태
+    let formData = {};
+    let expandedSections = {};
+    let includeCategory = true;
+    let includeTitles = true;
+
+    // 초기 설정 로드
+    function loadState() {
+      const savedData = localStorage.getItem('biz_plan_data_v2');
+      if (savedData) {
+        try {
+          formData = JSON.parse(savedData);
+        } catch (e) {
+          console.error('로컬스토리지 복원 실패', e);
+        }
+      }
+      
+      // 모든 아코디언은 기본적으로 '열림' 상태로 설정
+      SECTIONS.forEach(s => {
+        expandedSections[s.id] = true;
+      });
+    }
+
+    // 글자 수 측정 헬퍼
+    function getCharCounts(text = '') {
+      const withSpaces = text.length;
+      const withoutSpaces = text.replace(/\s/g, '').length;
+      return { withSpaces, withoutSpaces };
+    }
+
+    // 안전한 클립보드 복사
+    function secureCopy(text, successCallback) {
+      const textField = document.createElement('textarea');
+      textField.value = text;
+      document.body.appendChild(textField);
+      textField.select();
+      try {
+        document.execCommand('copy');
+        if (successCallback) successCallback();
+      } catch (err) {
+        console.error('복사 과정에서 오류가 발생했습니다:', err);
+      }
+      textField.remove();
+    }
+
+    // 커스텀 토스트 알림창 출력
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toast-text');
+      toastText.innerText = msg;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2500);
+    }
+
+    // 개별 섹션 텍스트 복사 핸들러
+    window.copySection = function(id, title) {
+      const text = formData[id] || '';
+      if (!text.trim()) {
+        showToast('복사할 내용이 없습니다. 내용을 먼저 채워주세요!');
+        return;
+      }
+      secureCopy(text, () => {
+        showToast(`'${title}' 항목이 클립보드에 복사되었습니다!`);
+      });
+    };
+
+    // 실시간 데이터 변경 감지 및 저장
+    window.handleInput = function(id, value) {
+      formData[id] = value;
+      localStorage.setItem('biz_plan_data_v2', JSON.stringify(formData));
+      
+      // 글자 수 버블 배지 및 상세 통계 실시간 업데이트
+      const countInfo = getCharCounts(value);
+      
+      const badge = document.getElementById(`badge-${id}`);
+      if (value.trim()) {
+        badge.innerText = `${countInfo.withSpaces}자`;
+        badge.className = "text-[10px] font-bold px-1.5 py-0.5 bg-violet-50 text-violet-600 rounded-md";
+      } else {
+        badge.innerText = "비어있음";
+        badge.className = "text-[10px] font-medium px-1.5 py-0.5 bg-gray-100 text-gray-400 rounded-md";
+      }
+
+      document.getElementById(`count-with-space-${id}`).innerText = countInfo.withSpaces;
+      document.getElementById(`count-no-space-${id}`).innerText = countInfo.withoutSpaces;
+
+      // 전체 종합 및 진행률 갱신
+      updateUI();
+    };
+
+    // 아코디언 토글
+    window.toggleSection = function(id) {
+      expandedSections[id] = !expandedSections[id];
+      const body = document.getElementById(`body-content-${id}`);
+      const arrow = document.getElementById(`arrow-${id}`);
+      
+      if (expandedSections[id]) {
+        body.classList.remove('hidden');
+        arrow.setAttribute('data-lucide', 'chevron-up');
+      } else {
+        body.classList.add('hidden');
+        arrow.setAttribute('data-lucide', 'chevron-down');
+      }
+      lucide.createIcons();
+    };
+
+    // 종합 텍스트 생성 연산
+    function generateCombinedText() {
+      let combined = '';
+      let currentCategory = '';
+
+      SECTIONS.forEach((section) => {
+        const content = formData[section.id] || '';
+        if (content.trim()) {
+          // 대분류 헤더 추가 여부
+          if (includeCategory && currentCategory !== section.category) {
+            currentCategory = section.category;
+            combined += `\n[${currentCategory}]\n`;
+          }
+          
+          // 소제목 추가 여부
+          if (includeTitles) {
+            combined += `\n${section.title}\n`;
+          }
+          
+          combined += `${content}\n`;
+        }
+      });
+
+      return combined.trim();
+    }
+
+    // UI 전체 상태 실시간 갱신 함수
+    function updateUI() {
+      const combined = generateCombinedText();
+      const totalCounts = getCharCounts(combined);
+
+      // 1. 우측 종합본 렌더링
+      const emptyState = document.getElementById('preview-empty');
+      const contentState = document.getElementById('preview-content-area');
+      const previewText = document.getElementById('preview-text');
+      const btnCopyAll = document.getElementById('btn-copy-all');
+
+      if (combined) {
+        emptyState.classList.add('hidden');
+        contentState.classList.remove('hidden');
+        previewText.innerText = combined;
+        
+        // 전체 복사 버튼 활성화
+        btnCopyAll.disabled = false;
+        btnCopyAll.className = "w-full py-3.5 rounded-2xl font-bold text-sm tracking-tight transition-all duration-300 flex items-center justify-center gap-2 shadow-sm bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700 shadow-violet-100 hover:shadow-lg cursor-pointer";
+      } else {
+        emptyState.classList.remove('hidden');
+        contentState.classList.add('hidden');
+        
+        // 전체 복사 버튼 비활성화
+        btnCopyAll.disabled = true;
+        btnCopyAll.className = "w-full py-3.5 rounded-2xl font-bold text-sm tracking-tight transition-all duration-300 flex items-center justify-center gap-2 shadow-sm bg-gray-100 text-gray-400 cursor-not-allowed";
+      }
+
+      // 2. 글자수 종합 갱신
+      document.getElementById('total-char-count').innerText = `${totalCounts.withSpaces}자`;
+      document.getElementById('total-char-nospace').innerText = `${totalCounts.withoutSpaces}자`;
+
+      // 3. 진척도 수치 갱신
+      const completedCount = SECTIONS.filter(s => (formData[s.id] || '').trim().length > 0).length;
+      const progressPercent = Math.round((completedCount / SECTIONS.length) * 100);
+
+      document.getElementById('progress-desc').innerText = `총 ${SECTIONS.length}개 항목 중 ${completedCount}개 작성함`;
+      document.getElementById('progress-percent').innerText = `${progressPercent}%`;
+      document.getElementById('progress-bar').style.width = `${progressPercent}%`;
+    }
+
+    // DOM 구성 및 섹션 렌더링
+    function renderSections() {
+      const container = document.getElementById('editor-sections');
+      container.innerHTML = ''; // 초기화
+
+      const categories = ['서론', '본론', '결론'];
+
+      categories.forEach(categoryName => {
+        // 카테고리 디비전 생성
+        const catDiv = document.createElement('div');
+        catDiv.className = 'relative';
+
+        const catHeader = `
+          <div class="flex items-center gap-3 mb-5">
+            <h3 class="text-lg font-extrabold text-gray-900 bg-gray-100/80 px-4 py-1.5 rounded-2xl inline-block">
+              ${categoryName}
+            </h3>
+            <div class="h-px bg-gray-200 flex-1"></div>
+          </div>
+          <div id="container-${categoryName}" class="space-y-5 pl-1 md:pl-3 border-l-2 border-gray-100"></div>
+        `;
+        catDiv.innerHTML = catHeader;
+        container.appendChild(catDiv);
+
+        const subContainer = document.getElementById(`container-${categoryName}`);
+
+        // 해당 카테고리의 하위 카드 섹션 빌드
+        SECTIONS.filter(s => s.category === categoryName).forEach(sec => {
+          const initialVal = formData[sec.id] || '';
+          const countInfo = getCharCounts(initialVal);
+          const badgeClass = initialVal.trim() 
+            ? "text-[10px] font-bold px-1.5 py-0.5 bg-violet-50 text-violet-600 rounded-md"
+            : "text-[10px] font-medium px-1.5 py-0.5 bg-gray-100 text-gray-400 rounded-md";
+          const badgeText = initialVal.trim() ? `${countInfo.withSpaces}자` : "비어있음";
+
+          const card = document.createElement('div');
+          card.className = "bg-white rounded-2xl shadow-sm border border-gray-200 hover:border-gray-300 transition-all duration-300 overflow-hidden";
+          
+          card.innerHTML = `
+            <!-- Accordion Header -->
+            <div 
+              className="flex items-center justify-between p-4 cursor-pointer bg-gray-50/30 hover:bg-gray-50/80 transition-colors"
+              style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; cursor: pointer;"
+              onclick="toggleSection('${sec.id}')"
+            >
+              <div class="flex-1 pr-4">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h4 class="font-bold text-gray-800 text-base">${sec.title}</h4>
+                  <span id="badge-${sec.id}" class="${badgeClass}">${badgeText}</span>
+                </div>
+                <p class="text-xs text-gray-400 mt-1 line-clamp-1">${sec.desc}</p>
+              </div>
+              <div class="text-gray-400 flex-shrink-0">
+                <i id="arrow-${sec.id}" data-lucide="chevron-up" class="w-[18px] h-[18px]"></i>
+              </div>
+            </div>
+
+            <!-- Content Area -->
+            <div id="body-content-${sec.id}" class="p-4 border-t border-gray-50 bg-white">
+              <textarea
+                id="textarea-${sec.id}"
+                class="w-full min-h-[140px] p-3.5 bg-gray-50/50 border border-gray-100 rounded-xl text-gray-800 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white transition-all text-sm leading-relaxed placeholder-gray-400"
+                placeholder="${sec.placeholder}"
+                oninput="handleInput('${sec.id}', this.value)"
+              >${initialVal}</textarea>
+              
+              <div class="mt-3 flex items-center justify-between flex-wrap gap-2">
+                <div class="text-xs text-gray-400 space-x-3">
+                  <span>공백 포함: <strong id="count-with-space-${sec.id}" class="text-gray-700">${countInfo.withSpaces}</strong>자</span>
+                  <span>공백 제외: <strong id="count-no-space-${sec.id}" class="text-gray-700">${countInfo.withoutSpaces}</strong>자</span>
+                </div>
+
+                <button
+                  onclick="copySection('${sec.id}', '${sec.title}')"
+                  class="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all border bg-white hover:bg-gray-50 text-gray-600 border-gray-200"
+                >
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>이 항목 복사</span>
+                </button>
+              </div>
+            </div>
+          `;
+          subContainer.appendChild(card);
+        });
+      });
+    }
+
+    // 이벤트 리스너 바인딩
+    function bindEvents() {
+      // 대분류 체크박스
+      const optCategory = document.getElementById('opt-category');
+      optCategory.addEventListener('change', (e) => {
+        includeCategory = e.target.checked;
+        updateUI();
+      });
+
+      // 소제목 체크박스
+      const optTitles = document.getElementById('opt-titles');
+      optTitles.addEventListener('change', (e) => {
+        includeTitles = e.target.checked;
+        updateUI();
+      });
+
+      // 대형 전체 복사 버튼
+      const btnCopyAll = document.getElementById('btn-copy-all');
+      btnCopyAll.addEventListener('click', () => {
+        const fullText = generateCombinedText();
+        if (fullText) {
+          secureCopy(fullText, () => {
+            showToast('종합 사업계획서 전체가 복사되었습니다!');
+          });
+        }
+      });
+    }
+
+    // 앱 실행 및 최초 설정
+    window.onload = function() {
+      loadState();
+      renderSections();
+      bindEvents();
+      updateUI();
+      // 아이콘 일괄 로드
+      lucide.createIcons();
+    };
+  </script>
+</body>
+</html>
